@@ -675,17 +675,22 @@ void main() {
   });
 
   testWidgets(
-      '15. HomeScreen opens Select Pickup Option bottom sheet when Book Now is tapped',
+      '15. HomeScreen navigates directly to DisposalConsoleScreen on Book Now tap',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
+    bool navigatedToDisposalConsole = false;
+
     await tester.pumpWidget(
       MaterialApp(
         home: const HomeScreen(),
         routes: {
-          DisposalConsoleScreen.routeName: (c) => const Scaffold(),
+          DisposalConsoleScreen.routeName: (c) {
+            navigatedToDisposalConsole = true;
+            return const Scaffold(body: Text('Disposal Console Target'));
+          },
         },
       ),
     );
@@ -697,23 +702,10 @@ void main() {
     await tester.tap(bookBtnFinder);
     await tester.pumpAndSettle();
 
-    // Verify Select Pickup Option Bottom Sheet content
-    expect(find.text('Select Pickup Option'), findsOneWidget);
-    expect(find.text('Choose the variety of waste dispatch service'),
-        findsOneWidget);
-    expect(find.text('Residential Pickup'), findsOneWidget);
-    expect(
-        find.text('Standard domestic organic & recyclables'), findsOneWidget);
-    expect(find.text('Commercial & Bulk Dispatch'), findsOneWidget);
-    expect(find.text('Debris, commercial bins, or heavy packaging'),
-        findsOneWidget);
-    expect(find.text('Instant Express Request'), findsOneWidget);
-    expect(find.text('Disabled'), findsOneWidget);
-    expect(find.text('Collection within 2 hours (+50 points)'), findsOneWidget);
-
-    // Tap Residential Pickup and dismiss
-    await tester.tap(find.text('Residential Pickup'));
-    await tester.pumpAndSettle();
+    // Verify navigates directly to DisposalConsoleScreen and does NOT show SelectPickupBottomSheet
+    expect(navigatedToDisposalConsole, isTrue);
+    expect(find.text('Disposal Console Target'), findsOneWidget);
+    expect(find.text('Select Pickup Option'), findsNothing);
   });
 
   testWidgets(
@@ -1349,7 +1341,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final now = DateTime.now();
-    final todayStr = '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
+    final todayStr =
+        '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
     expect(find.text(todayStr), findsOneWidget);
 
     // Confirm Scheduling -> Shows CircularProgressIndicator in button
@@ -1736,8 +1729,7 @@ void main() {
     // Verify Image 1 Pickup Bill Details elements
     expect(find.text('Pickup Bill Details'), findsOneWidget);
     expect(find.text('Bill Breakdown'), findsOneWidget);
-    expect(
-        find.text('Waste processing (1.0 kg @ ₹42/kg)'), findsOneWidget);
+    expect(find.text('Waste processing (1.0 kg @ ₹42/kg)'), findsOneWidget);
     expect(find.text('₹42.00'), findsOneWidget);
     expect(find.text('Disposal fee + GST'), findsOneWidget);
     expect(find.text('₹7.56'), findsOneWidget);

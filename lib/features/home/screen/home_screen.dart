@@ -10,7 +10,7 @@ import '../../notifications/screen/notifications_screen.dart';
 import '../../notifications/viewmodel/notifications_view_model.dart';
 import '../../wallet/screen/wallet_screen.dart';
 import '../viewmodel/home_view_model.dart';
-import 'select_pickup_bottom_sheet.dart';
+import '../../booking/screen/disposal_console_screen.dart';
 import '../../../widgets/app_bottom_nav_bar.dart';
 import '../../profile/model/order_model.dart';
 import '../../../helpers/sp_helper.dart';
@@ -738,7 +738,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // 4. Eco Pickup Banner
   Widget _buildEcoPickupBanner() {
     return GestureDetector(
-      onTap: () => SelectPickupBottomSheet.show(context),
+      onTap: () =>
+          Navigator.pushNamed(context, DisposalConsoleScreen.routeName),
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.all(18),
@@ -793,7 +794,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 10),
             ElevatedButton(
-              onPressed: () => SelectPickupBottomSheet.show(context),
+              onPressed: () =>
+                  Navigator.pushNamed(context, DisposalConsoleScreen.routeName),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFC29B38),
                 foregroundColor: const Color(0xFF1E1E1E),
