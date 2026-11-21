@@ -16,6 +16,7 @@ class ApiEndpoints {
   static const String downloadBillInvoice = "/api/download-bill-invoice/";
   static const String wards = "/api/wards/";
   static const String availablePickupSlots = "/api/available-pickup-slots/";
+  static const String adminPickupDateSlots = "/api/admin/pickup-date-slots/";
   static const String districts = "/api/districts/";
   static const String walletRedeem = "/api/wallet/redeem/";
 }

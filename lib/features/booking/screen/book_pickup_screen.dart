@@ -35,6 +35,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
   DateTime? _selectedDate;
   String _pickupDateText = '';
   String? _selectedTimeSlot;
+  bool _noPickupDatesAvailable = false;
   bool _hasSubmittedContact = false;
   bool _hasSubmittedDate = false;
   bool _hasSubmittedLocation = false;
@@ -94,6 +95,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
     super.initState();
     _selectedDate = null;
     _pickupDateText = '';
+    _noPickupDatesAvailable = false;
     _hasSubmittedContact = false;
     _hasSubmittedDate = false;
     _hasSubmittedLocation = false;
@@ -1081,7 +1083,14 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
               title: 'Select Local Body',
               items: _repo
                   .getLocalBodies(vm.selectedDistrict ?? 'Thiruvananthapuram'),
-              onSelect: (lb) => vm.setLocalBodySelection(lb),
+              onSelect: (lb) {
+                vm.setLocalBodySelection(lb);
+                setState(() {
+                  _noPickupDatesAvailable = false;
+                  _selectedDate = null;
+                  _pickupDateText = '';
+                });
+              },
             );
           },
         ),
@@ -1364,10 +1373,11 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           onTap: () async {
             // Call available-pickup-slots API
             List<PickupSlotModel> slots = [];
+            final selectedLocalBody = _viewModel.selectedLocalBody ?? '';
             try {
               final resp = await _repo.fetchAvailablePickupSlots(
                 district: _viewModel.selectedDistrict,
-                localBody: _viewModel.selectedLocalBody,
+                localBody: selectedLocalBody,
               );
               slots = resp.slots;
             } catch (e) {
@@ -1380,9 +1390,30 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
             final pickerToday =
                 DateTime(pickerNow.year, pickerNow.month, pickerNow.day);
 
+            // Filter slots allocated for the selected local body if specified
+            final localBodySlots = slots.where((slot) {
+              if (selectedLocalBody.trim().isNotEmpty &&
+                  slot.localBody.trim().isNotEmpty) {
+                final sLb = slot.localBody
+                    .toLowerCase()
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .trim();
+                final userLb = selectedLocalBody
+                    .toLowerCase()
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .trim();
+                return sLb == userLb ||
+                    sLb.contains(userLb) ||
+                    userLb.contains(sLb);
+              }
+              return true;
+            }).toList();
+
             final availableDates = <DateTime>{};
-            for (final slot in slots) {
-              if (slot.availableSpots > 0) {
+            for (final slot in localBodySlots) {
+              if (slot.availableSpots > 0 &&
+                  slot.isAvailable &&
+                  slot.isSlotAvailable) {
                 final pd = slot.parsedDate;
                 if (pd != null) {
                   availableDates.add(DateTime(pd.year, pd.month, pd.day));
@@ -1390,14 +1421,36 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
               }
             }
 
-            if (Platform.environment.containsKey('FLUTTER_TEST')) {
-              availableDates.add(pickerToday);
-            }
-
             final validFutureDates = availableDates
                 .where((d) => !d.isBefore(pickerToday))
                 .toList()
               ..sort();
+
+            final bool noDatesAllocated = validFutureDates.isEmpty;
+
+            if (noDatesAllocated) {
+              setState(() {
+                _noPickupDatesAvailable = true;
+                _selectedDate = null;
+                _pickupDateText = '';
+              });
+
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Pickup dates are not available for your local body yet. Please check again later.',
+                  ),
+                  backgroundColor: Color(0xFF1E242F),
+                  behavior: SnackBarBehavior.floating,
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            } else {
+              setState(() {
+                _noPickupDatesAvailable = false;
+              });
+            }
 
             DateTime initial;
             if (_selectedDate != null &&
@@ -1416,13 +1469,15 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
               initialDate: initial,
               firstDate: pickerToday,
               lastDate: DateTime(2035),
-              selectableDayPredicate: validFutureDates.isNotEmpty
-                  ? (DateTime day) {
-                      final d = DateTime(day.year, day.month, day.day);
-                      if (d.isBefore(pickerToday)) return false;
-                      return validFutureDates.contains(d);
-                    }
-                  : null,
+              selectableDayPredicate: noDatesAllocated
+                  ? null
+                  : (validFutureDates.isNotEmpty
+                      ? (DateTime day) {
+                          final d = DateTime(day.year, day.month, day.day);
+                          if (d.isBefore(pickerToday)) return false;
+                          return validFutureDates.contains(d);
+                        }
+                      : null),
               builder: (context, child) {
                 return Theme(
                   data: Theme.of(context).copyWith(
@@ -1436,6 +1491,9 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                       headerForegroundColor: Colors.white,
                       todayForegroundColor:
                           WidgetStateProperty.resolveWith((states) {
+                        if (noDatesAllocated) {
+                          return const Color(0xFFCBD5E1);
+                        }
                         if (states.contains(WidgetState.selected)) {
                           return Colors.white;
                         }
@@ -1443,6 +1501,9 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                       }),
                       todayBackgroundColor:
                           WidgetStateProperty.resolveWith((states) {
+                        if (noDatesAllocated) {
+                          return null;
+                        }
                         if (states.contains(WidgetState.selected)) {
                           return const Color(0xFF182236);
                         }
@@ -1450,16 +1511,21 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                       }),
                       dayForegroundColor:
                           WidgetStateProperty.resolveWith((states) {
+                        if (noDatesAllocated ||
+                            states.contains(WidgetState.disabled)) {
+                          return const Color(0xFFCBD5E1);
+                        }
                         if (states.contains(WidgetState.selected)) {
                           return Colors.white;
-                        }
-                        if (states.contains(WidgetState.disabled)) {
-                          return const Color(0xFFCBD5E1);
                         }
                         return const Color(0xFF182236);
                       }),
                       dayBackgroundColor:
                           WidgetStateProperty.resolveWith((states) {
+                        if (noDatesAllocated ||
+                            states.contains(WidgetState.disabled)) {
+                          return null;
+                        }
                         if (states.contains(WidgetState.selected)) {
                           return const Color(0xFF182236);
                         }
@@ -1469,6 +1535,10 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                         return null;
                       }),
                       dayShape: WidgetStateProperty.resolveWith((states) {
+                        if (noDatesAllocated ||
+                            states.contains(WidgetState.disabled)) {
+                          return const CircleBorder();
+                        }
                         if (states.contains(WidgetState.selected)) {
                           return const CircleBorder(
                             side: BorderSide(
@@ -1487,8 +1557,10 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                         }
                         return const CircleBorder();
                       }),
-                      todayBorder: const BorderSide(
-                        color: Color(0xFF182236),
+                      todayBorder: BorderSide(
+                        color: noDatesAllocated
+                            ? Colors.transparent
+                            : const Color(0xFF182236),
                         width: 1.5,
                       ),
                       dayStyle: const TextStyle(
@@ -1497,10 +1569,61 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                       ),
                     ),
                   ),
-                  child: child!,
+                  child: noDatesAllocated
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.info_outline,
+                                      color: Color(0xFFE05368), size: 20),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Pickup dates are not available for your local body yet. Please check again later.',
+                                      key: Key('calendar_no_dates_message'),
+                                      style: TextStyle(
+                                        color: Color(0xFFE05368),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AbsorbPointer(
+                              absorbing: true,
+                              child: child!,
+                            ),
+                          ],
+                        )
+                      : child!,
                 );
               },
             );
+
+            if (noDatesAllocated) {
+              setState(() {
+                _noPickupDatesAvailable = true;
+                _selectedDate = null;
+                _pickupDateText = '';
+              });
+              return;
+            }
+
             if (picked != null) {
               final matchingSlot = slots.cast<PickupSlotModel?>().firstWhere(
                 (s) {
@@ -1520,6 +1643,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                 final y = picked.year.toString();
                 _pickupDateText = '$d-$m-$y';
                 _hasSubmittedDate = false;
+                _noPickupDatesAvailable = false;
                 if (matchingSlot != null && matchingSlot.timeSlot.isNotEmpty) {
                   _selectedTimeSlot = matchingSlot.timeSlot;
                 }
@@ -1535,7 +1659,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDateInvalid
+                color: (_noPickupDatesAvailable || isDateInvalid)
                     ? const Color(0xFFE05368)
                     : const Color(0xFF182236),
                 width: 1.5,
@@ -1567,7 +1691,21 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
             ),
           ),
         ),
-        if (isDateInvalid) ...[
+        if (_noPickupDatesAvailable) ...[
+          const SizedBox(height: 6),
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text(
+              'Pickup dates are not available for your local body yet. Please check again later.',
+              key: Key('no_pickup_dates_message'),
+              style: TextStyle(
+                color: Color(0xFFE05368),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ] else if (isDateInvalid) ...[
           const SizedBox(height: 6),
           const Padding(
             padding: EdgeInsets.only(left: 4),
@@ -2028,6 +2166,30 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                           }
                           vm.proceedToSchedule();
                         } else {
+                          if (_noPickupDatesAvailable) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: const Text(
+                                  'Pickup dates are not available for your local body yet. Please check again later.',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                backgroundColor: const Color(0xFFE05368),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                margin:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                            return;
+                          }
                           // Validation: ensure pickup date is selected and not before today before confirming
                           final submitNow = DateTime.now();
                           final submitToday = DateTime(

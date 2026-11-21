@@ -31,6 +31,8 @@ class ApiService {
   static const String receiveBillEndpoint = '/api/receive-bill/';
   static const String availablePickupSlotsEndpoint =
       '/api/available-pickup-slots/';
+  static const String adminPickupDateSlotsEndpoint =
+      '/api/admin/pickup-date-slots/';
   static const String districtsEndpoint = '/api/districts/';
   static const String downloadBillInvoiceEndpoint =
       '/api/download-bill-invoice/';
@@ -967,6 +969,27 @@ class ApiService {
     return _authenticatedGet(
       endpoint: availablePickupSlotsEndpoint,
       requestName: 'GET AVAILABLE PICKUP SLOTS',
+      queryParameters: params.isNotEmpty ? params : null,
+      token: token,
+    );
+  }
+
+  /// Sends a GET request to /api/admin/pickup-date-slots/
+  Future<Response> getAdminPickupDateSlots({
+    String? district,
+    String? localBody,
+    String? token,
+  }) async {
+    final Map<String, dynamic> params = {};
+    if (district != null && district.trim().isNotEmpty) {
+      params['district'] = district.trim();
+    }
+    if (localBody != null && localBody.trim().isNotEmpty) {
+      params['local_body'] = localBody.trim();
+    }
+    return _authenticatedGet(
+      endpoint: adminPickupDateSlotsEndpoint,
+      requestName: 'GET ADMIN PICKUP DATE SLOTS',
       queryParameters: params.isNotEmpty ? params : null,
       token: token,
     );
