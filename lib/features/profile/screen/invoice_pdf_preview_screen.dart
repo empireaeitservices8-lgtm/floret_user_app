@@ -261,7 +261,7 @@ class InvoicePdfPreviewScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'FLORETTECHNOLOGIES',
+                            'FLORET TECHNOLOGIES', 
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,

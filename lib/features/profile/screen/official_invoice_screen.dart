@@ -355,7 +355,7 @@ class _OfficialInvoiceScreenState extends State<OfficialInvoiceScreen> {
                 : _formatDateTime(DateTime(2026, 10, 15, 12, 56, 09)));
 
     final invoiceNumber = bill.formattedInvoiceNo;
-
+    
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF16803D),
@@ -371,7 +371,7 @@ class _OfficialInvoiceScreenState extends State<OfficialInvoiceScreen> {
       padding: const EdgeInsets.all(18),
       child: Column(
         children: [
-          // Row 1: Logo, Florettechnologies & PAID badge
+          // Row 1: Logo, Floret technologies & PAID badge
           Row(
             children: [
               Container(
@@ -398,7 +398,7 @@ class _OfficialInvoiceScreenState extends State<OfficialInvoiceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bill.companyName ?? 'Florettechnologies',
+                      bill.companyName ?? 'Floret technologies',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
