@@ -337,6 +337,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       valueListenable: OrderStore.instance.orders,
       builder: (context, orders, _) {
         final totalPickupsCount = vm.getTotalPickups(orders);
+      
         return Row(
           children: [
             // Total Pickups

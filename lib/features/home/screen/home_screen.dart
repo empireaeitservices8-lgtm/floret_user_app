@@ -918,28 +918,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRecycleProgressCard(
       {HomeViewModel? vm, List<OrderModel>? orders}) {
     const double targetWeight = 50.0;
-    final now = DateTime.now();
-    final double userWeight = (vm != null &&
-            (vm.hasFetchedHomeOverview ||
-                vm.homeOverview.totalRecycledWeight > 0))
-        ? vm.homeOverview.totalRecycledWeight
-        : (vm?.getUserPickupWeight(orders, now) ??
-            (() {
-              final list = orders ?? OrderStore.instance.orders.value;
-              final monthlyList = list.where((o) {
-                final date = o.completedDate ?? o.pickupDate;
-                return date.year == now.year && date.month == now.month;
-              }).toList();
-              final completed = monthlyList
-                  .where((o) => o.status == OrderStatus.completed)
-                  .toList();
-              final valid = monthlyList
-                  .where((o) => o.status != OrderStatus.cancelled)
-                  .toList();
-              final target = completed.isNotEmpty ? completed : valid;
-              return target.length * 5.0;
-            })());
-
+    if (vm != null) {
+      // ignore: avoid_print
+      print(vm.getWasteCollected(orders));
+    }
+    final double userWeight = vm != null
+        ? vm.getWasteCollected(orders)
+        : (() {
+            final now = DateTime.now();
+            final list = orders ?? OrderStore.instance.orders.value;
+            final monthlyList = list.where((o) {
+              final date = o.completedDate ?? o.pickupDate;
+              return date.year == now.year && date.month == now.month;
+            }).toList();
+            final completed = monthlyList
+                .where((o) => o.status == OrderStatus.completed)
+                .toList();
+            final valid = monthlyList
+                .where((o) => o.status != OrderStatus.cancelled)
+                .toList();
+            final target = completed.isNotEmpty ? completed : valid;
+            return target.length * 5.0;
+          })();
     final double progressFraction = (userWeight / targetWeight).clamp(0.0, 1.0);
     final int percentDone =
         ((userWeight / targetWeight) * 100).round().clamp(0, 100);

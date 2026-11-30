@@ -58,12 +58,14 @@ class OrderModel {
         !(rawStatus != null && rawStatus!.toLowerCase().contains('unpaid'));
   }
 
-  /// Returns the effective pickup weight in kg (5.0 kg per pickup)
-  double get effectiveWeight {
-    if (weight != null && weight! > 0) return weight!;
-    if (bagsUsed != null && bagsUsed! > 0) return bagsUsed! * 5.0;
-    return 5.0;
+  /// Returns the effective pickup weight in kg 
+double get effectiveWeight {
+  if (weight != null && weight! > 0) {
+    return weight!;
   }
+
+  return 0.0;
+}
 
   Map<String, dynamic> toJson() => {
         if (id != null) 'id': id,

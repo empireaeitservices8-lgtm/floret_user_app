@@ -252,6 +252,69 @@ class HomeViewModel extends ViewModel {
     return count * 14.3;
   }
 
+  /// Calculates waste collected for the current month.
+  /// Matches MyAccountViewModel logic for consistent progress calculation.
+  double getWasteCollected([List<OrderModel>? ordersList]) {
+    final now = DateTime.now();
+    double ordersWeight = 0.0;
+    final list = ordersList ??
+        (OrderStore.instance.orders.value.isNotEmpty
+            ? OrderStore.instance.orders.value
+            : _orderHistory);
+    if (list.isNotEmpty) {
+      final monthlyList = list.where((o) {
+        final date = o.completedDate ?? o.pickupDate;
+        return date.year == now.year && date.month == now.month;
+      }).toList();
+
+      final completed =
+          monthlyList.where((o) => o.status == OrderStatus.completed).toList();
+      final valid =
+          monthlyList.where((o) => o.status != OrderStatus.cancelled).toList();
+      final target = completed.isNotEmpty ? completed : valid;
+      ordersWeight = target.length * 5.0;
+    } else if (_homeBundle.pickups.isNotEmpty) {
+      final monthlyPickups = _homeBundle.pickups.where((p) {
+        if (p.pickupDate != null && p.pickupDate!.isNotEmpty) {
+          final s = p.pickupDate!.trim();
+          DateTime? parsed = DateTime.tryParse(s);
+          if (parsed == null) {
+            final parts = s.split(RegExp(r'[-/]'));
+            if (parts.length == 3) {
+              final p0 = int.tryParse(parts[0]);
+              final p1 = int.tryParse(parts[1]);
+              final p2 = int.tryParse(parts[2]);
+              if (p0 != null && p1 != null && p2 != null) {
+                if (parts[2].length == 4) {
+                  parsed = DateTime(p2, p1, p0);
+                } else if (parts[0].length == 4) {
+                  parsed = DateTime(p0, p1, p2);
+                }
+              }
+            }
+          }
+          if (parsed != null) {
+            return parsed.year == now.year && parsed.month == now.month;
+          }
+        }
+        return false;
+      }).toList();
+      ordersWeight = monthlyPickups.length * 5.0;
+    }
+
+    final apiWeight = _homeBundle.homeOverview.totalRecycledWeight > 0
+        ? _homeBundle.homeOverview.totalRecycledWeight
+        : _homeBundle.recycleProgress.totalRecycledWeight;
+
+    if (apiWeight > 0) {
+      return apiWeight > ordersWeight ? apiWeight : ordersWeight;
+    }
+
+    return ordersWeight;
+  }
+
+  double get wasteCollected => getWasteCollected();
+
   /// Calculates monthly pickup weight for the user in kg for the active month (target 50kg monthly).
   /// Increases by 5 kg per completed pickup.
   /// Automatically resets and updates at the start of every month while preserving records.
