@@ -85,9 +85,71 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
     return null;
   }
 
-  bool _isZipValid(String zip) {
-    final clean = zip.trim().replaceAll(' ', '');
-    return clean.isNotEmpty && RegExp(r'^\d{6}$').hasMatch(clean);
+  String? _getPickupAddressError(String raw) {
+    final addr = raw.trim();
+    if (addr.isEmpty) {
+      return 'Please enter pickup address';
+    }
+    if (addr.length < 3) {
+      return 'Pickup address must be at least 3 characters';
+    }
+    return null;
+  }
+
+  String? _getCityError(String raw) {
+    final city = raw.trim();
+    if (city.isEmpty) {
+      return 'Please enter city';
+    }
+    if (!RegExp(r'^[a-zA-Z\s.-]+$').hasMatch(city)) {
+      return 'City must contain only letters and spaces';
+    }
+    if (city.length < 2 || city.length > 50) {
+      return 'City must be between 2 and 50 characters';
+    }
+    return null;
+  }
+
+  String? _getStateError(String? state) {
+    if (state == null || state.trim().isEmpty) {
+      return 'Please select state';
+    }
+    return null;
+  }
+
+  String? _getDistrictError(String? district) {
+    if (district == null || district.trim().isEmpty) {
+      return 'Please select district';
+    }
+    return null;
+  }
+
+  String? _getLocalBodyError(String? localBody) {
+    if (localBody == null || localBody.trim().isEmpty) {
+      return 'Please select local body';
+    }
+    return null;
+  }
+
+  String? _getWardError(String? ward) {
+    if (ward == null || ward.trim().isEmpty) {
+      return 'Please select ward';
+    }
+    return null;
+  }
+
+  String? _getZipCodeError(String raw) {
+    final zip = raw.trim().replaceAll(' ', '');
+    if (zip.isEmpty) {
+      return 'Please enter zip / postal code';
+    }
+    if (!RegExp(r'^\d+$').hasMatch(zip)) {
+      return 'Zip code must contain only digits';
+    }
+    if (zip.length != 6) {
+      return 'Please enter a valid 6-digit zip code';
+    }
+    return null;
   }
 
   @override
@@ -1008,8 +1070,10 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           hintText: 'Enter street name & house number',
           prefixIcon: Icons.home_work_outlined,
           hasError: _hasSubmittedLocation &&
-              vm.pickupAddressController.text.trim().isEmpty,
-          errorText: 'Please enter pickup address',
+              _getPickupAddressError(vm.pickupAddressController.text) != null,
+          errorText: _hasSubmittedLocation
+              ? _getPickupAddressError(vm.pickupAddressController.text)
+              : null,
           onChanged: (_) {
             if (_hasSubmittedLocation) setState(() {});
           },
@@ -1023,9 +1087,11 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           controller: vm.cityController,
           hintText: 'Enter city',
           prefixIcon: Icons.location_city_outlined,
-          hasError:
-              _hasSubmittedLocation && vm.cityController.text.trim().isEmpty,
-          errorText: 'Please enter city',
+          hasError: _hasSubmittedLocation &&
+              _getCityError(vm.cityController.text) != null,
+          errorText: _hasSubmittedLocation
+              ? _getCityError(vm.cityController.text)
+              : null,
           onChanged: (_) {
             if (_hasSubmittedLocation) setState(() {});
           },
@@ -1039,8 +1105,10 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           currentValue: vm.selectedState,
           hint: 'Select state',
           hasError: _hasSubmittedLocation &&
-              (vm.selectedState == null || vm.selectedState!.isEmpty),
-          errorText: 'Please select state',
+              _getStateError(vm.selectedState) != null,
+          errorText: _hasSubmittedLocation
+              ? _getStateError(vm.selectedState)
+              : null,
           onTap: () => _showSelectionSheet(
             title: 'Select State',
             items: _repo.getAvailableStates(),
@@ -1058,13 +1126,20 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
         const SizedBox(height: 8),
         _buildDropdownSelector(
           currentValue: vm.selectedDistrict ?? 'Thiruvananthapuram',
-          hint: 'Thiruvananthapuram',
+          hint: 'Select district',
+          hasError: _hasSubmittedLocation &&
+              _getDistrictError(vm.selectedDistrict) != null,
+          errorText: _hasSubmittedLocation
+              ? _getDistrictError(vm.selectedDistrict)
+              : null,
           onTap: () {
             _showSelectionSheet(
               title: 'Select District',
               items: const ['Thiruvananthapuram'],
-              onSelect: (district) =>
-                  vm.setDistrictSelection('Thiruvananthapuram'),
+              onSelect: (district) {
+                vm.setDistrictSelection('Thiruvananthapuram');
+                if (_hasSubmittedLocation) setState(() {});
+              },
             );
           },
         ),
@@ -1078,6 +1153,11 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           hint: (vm.selectedDistrict ?? 'Thiruvananthapuram').isEmpty
               ? 'Select District first'
               : 'Select Local Body',
+          hasError: _hasSubmittedLocation &&
+              _getLocalBodyError(vm.selectedLocalBody) != null,
+          errorText: _hasSubmittedLocation
+              ? _getLocalBodyError(vm.selectedLocalBody)
+              : null,
           onTap: () {
             _showSelectionSheet(
               title: 'Select Local Body',
@@ -1085,6 +1165,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                   .getLocalBodies(vm.selectedDistrict ?? 'Thiruvananthapuram'),
               onSelect: (lb) {
                 vm.setLocalBodySelection(lb);
+                if (_hasSubmittedLocation) setState(() {});
                 setState(() {
                   _noPickupDatesAvailable = false;
                   _selectedDate = null;
@@ -1104,6 +1185,11 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           hint: vm.selectedLocalBody == null
               ? 'Select Local Body first'
               : 'Select Ward',
+          hasError: _hasSubmittedLocation &&
+              _getWardError(vm.selectedWard) != null,
+          errorText: _hasSubmittedLocation
+              ? _getWardError(vm.selectedWard)
+              : null,
           onTap: () {
             if (vm.selectedLocalBody == null ||
                 vm.selectedLocalBody!.trim().isEmpty) {
@@ -1129,10 +1215,10 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
           prefixIcon: Icons.markunread_mailbox_outlined,
           keyboardType: TextInputType.number,
           hasError: _hasSubmittedLocation &&
-              !_isZipValid(vm.zipCodeController.text.trim()),
-          errorText: vm.zipCodeController.text.trim().isEmpty
-              ? 'Please enter zip / postal code'
-              : 'Please enter a valid 6-digit zip code',
+              _getZipCodeError(vm.zipCodeController.text) != null,
+          errorText: _hasSubmittedLocation
+              ? _getZipCodeError(vm.zipCodeController.text)
+              : null,
           onChanged: (_) {
             if (_hasSubmittedLocation) setState(() {});
           },
@@ -2113,28 +2199,39 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                               );
                               return;
                             }
-                            if (vm.selectedSavedAddress != null) {
-                              vm.selectSavedAddress(vm.selectedSavedAddress!);
+                            final selectedAddress = vm.selectedSavedAddress ??
+                                (vm.savedAddresses.isNotEmpty
+                                    ? vm.savedAddresses.first
+                                    : null);
+                            if (selectedAddress != null) {
+                              vm.selectSavedAddress(selectedAddress);
                             }
                             vm.proceedToSchedule();
                             return;
                           }
 
-                          final addr = vm.pickupAddressController.text.trim();
-                          final city = vm.cityController.text.trim();
-                          final state = vm.selectedState;
-                          final zip = vm.zipCodeController.text.trim();
+                          final addressError = _getPickupAddressError(
+                              vm.pickupAddressController.text);
+                          final cityError =
+                              _getCityError(vm.cityController.text);
+                          final stateError =
+                              _getStateError(vm.selectedState);
+                          final districtError =
+                              _getDistrictError(vm.selectedDistrict);
+                          final localBodyError =
+                              _getLocalBodyError(vm.selectedLocalBody);
+                          final wardError =
+                              _getWardError(vm.selectedWard);
+                          final zipError =
+                              _getZipCodeError(vm.zipCodeController.text);
 
-                          final bool isAddressValid = addr.isNotEmpty;
-                          final bool isCityValid = city.isNotEmpty;
-                          final bool isStateValid =
-                              state != null && state.isNotEmpty;
-                          final bool isZipValid = _isZipValid(zip);
-
-                          if (!isAddressValid ||
-                              !isCityValid ||
-                              !isStateValid ||
-                              !isZipValid) {
+                          if (addressError != null ||
+                              cityError != null ||
+                              stateError != null ||
+                              districtError != null ||
+                              localBodyError != null ||
+                              wardError != null ||
+                              zipError != null) {
                             setState(() {
                               _hasSubmittedLocation = true;
                             });
@@ -2852,6 +2949,7 @@ class _BookPickupScreenState extends State<BookPickupScreen> {
                           ),
                           onTap: () {
                             vm.setWardSelection(item);
+                            if (_hasSubmittedLocation) setState(() {});
                             Navigator.pop(sheetContext);
                           },
                           contentPadding: EdgeInsets.zero,
